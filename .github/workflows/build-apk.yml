@@ -11,6 +11,9 @@ on:
       - 'icons/**'
       - '.github/workflows/build-apk.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
@@ -74,7 +77,7 @@ jobs:
         run: |
           python3 -m pip install --quiet pillow
           python3 - << 'PY'
-          import os, shutil
+          import shutil
           from pathlib import Path
           from PIL import Image
 
@@ -84,7 +87,6 @@ jobs:
           img = Image.open(src).convert("RGBA")
 
           res_dir = Path("android/app/src/main/res")
-          # Hapus adaptive XML default agar ikon full-bleed Kemanain tampil utuh di semua versi Android
           anydpi = res_dir / "mipmap-anydpi-v26"
           if anydpi.exists():
               shutil.rmtree(anydpi)
@@ -104,7 +106,6 @@ jobs:
               resized.save(d / "ic_launcher_round.png", "PNG")
               resized.save(d / "ic_launcher_foreground.png", "PNG")
 
-          # Tambahkan izin mikrofon untuk fitur input suara
           manifest_path = Path("android/app/src/main/AndroidManifest.xml")
           manifest_text = manifest_path.read_text(encoding="utf-8")
           if "RECORD_AUDIO" not in manifest_text:
@@ -114,7 +115,6 @@ jobs:
               )
               manifest_path.write_text(manifest_text, encoding="utf-8")
 
-          # Ubah warna status bar ke hijau zamrud Kemanain
           colors_path = res_dir / "values/colors.xml"
           colors_path.parent.mkdir(parents=True, exist_ok=True)
           colors_path.write_text(
@@ -136,7 +136,19 @@ jobs:
           ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk ../Kemanain.apk
 
-      - name: Upload Kemanain.apk
+      - name: Terbitkan Kemanain.apk ke GitHub Releases (Permanen)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Kemanain APK (Versi Terbaru)
+          body: |
+            Unduh **Kemanain.apk** langsung dari bagian **Assets** di bawah ini.
+            - Aplikasi pencatat keuangan cepat gaya chat + grafik bulanan.
+            - Data tersimpan mandiri di masing-masing HP (opsional sinkron ke Google Sheets pribadi).
+          files: Kemanain.apk
+          make_latest: true
+
+      - name: Upload Artifact Cadangan
         uses: actions/upload-artifact@v4
         with:
           name: Kemanain-APK
