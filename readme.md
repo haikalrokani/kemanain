@@ -71,7 +71,7 @@ Ikon dompet Kemanain langsung muncul di layar utama dan terbuka layar penuh tanp
 Secara bawaan, semua catatan langsung tersimpan aman di HP masing-masing (data antar-pengguna tidak akan pernah tercampur). Kalau ingin datamu tersinkron otomatis ke Google Sheets biar bisa dibuka dari HP dan laptop sekaligus:
 
 ### Cara Cepat (Jika Sudah Ada Link Template `/copy`)
-1. Buka link template spreadsheet (`[Tempel link /copy template kamu di sini]`) lalu klik **Buat salinan (Make a copy)** — seluruh kode `Code.gs` ikut tersalin otomatis ke Google Drive kamu.
+1. Buka link template spreadsheet ( https://docs.google.com/spreadsheets/d/1r_dfhSa6pxDCgaFnWvthd9F9UHul2CgTGmqfDUj6igQ/copy ) lalu klik **Buat salinan (Make a copy)** — seluruh kode `Code.gs` ikut tersalin otomatis ke Google Drive kamu.
 2. Di spreadsheet hasil salinan, klik **Ekstensi → Apps Script** → **Terapkan (Deploy) → Deployment baru → Aplikasi web**.
 3. Pilih **Jalankan sebagai: Saya (Me)** dan **Yang memiliki akses: Siapa saja (Anyone)** → klik **Terapkan** → izinkan akses Google → salin URL yang berakhiran `/exec`.
 
