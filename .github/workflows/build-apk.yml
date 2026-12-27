@@ -1,0 +1,144 @@
+name: Build Kemanain APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'index.html'
+      - 'manifest.json'
+      - 'sw.js'
+      - 'icons/**'
+      - '.github/workflows/build-apk.yml'
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Siapkan folder web (www) dan konfigurasi Capacitor
+        run: |
+          mkdir -p www
+          cp index.html www/
+          [ -f manifest.json ] && cp manifest.json www/ || true
+          [ -f sw.js ] && cp sw.js www/ || true
+          [ -d icons ] && cp -r icons www/ || true
+
+          cat << 'EOF' > package.json
+          {
+            "name": "kemanain",
+            "version": "1.0.0",
+            "private": true,
+            "dependencies": {
+              "@capacitor/core": "6.2.0",
+              "@capacitor/android": "6.2.0"
+            },
+            "devDependencies": {
+              "@capacitor/cli": "6.2.0"
+            }
+          }
+          EOF
+
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.haikalrokani.kemanain",
+            "appName": "Kemanain",
+            "webDir": "www",
+            "server": {
+              "androidScheme": "https"
+            }
+          }
+          EOF
+
+      - name: Install Capacitor & buat proyek Android
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+
+      - name: Pasang ikon kustom Kemanain & izin mikrofon
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - << 'PY'
+          import os, shutil
+          from pathlib import Path
+          from PIL import Image
+
+          src = Path("icons/icon-512.png")
+          if not src.exists():
+              src = Path("icons/icon-192.png")
+          img = Image.open(src).convert("RGBA")
+
+          res_dir = Path("android/app/src/main/res")
+          # Hapus adaptive XML default agar ikon full-bleed Kemanain tampil utuh di semua versi Android
+          anydpi = res_dir / "mipmap-anydpi-v26"
+          if anydpi.exists():
+              shutil.rmtree(anydpi)
+
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, px in sizes.items():
+              d = res_dir / folder
+              d.mkdir(parents=True, exist_ok=True)
+              resized = img.resize((px, px), Image.Resampling.LANCZOS)
+              resized.save(d / "ic_launcher.png", "PNG")
+              resized.save(d / "ic_launcher_round.png", "PNG")
+              resized.save(d / "ic_launcher_foreground.png", "PNG")
+
+          # Tambahkan izin mikrofon untuk fitur input suara
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          manifest_text = manifest_path.read_text(encoding="utf-8")
+          if "RECORD_AUDIO" not in manifest_text:
+              manifest_text = manifest_text.replace(
+                  "<uses-permission android:name=\"android.permission.INTERNET\" />",
+                  "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />"
+              )
+              manifest_path.write_text(manifest_text, encoding="utf-8")
+
+          # Ubah warna status bar ke hijau zamrud Kemanain
+          colors_path = res_dir / "values/colors.xml"
+          colors_path.parent.mkdir(parents=True, exist_ok=True)
+          colors_path.write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources>\n'
+              '    <color name="colorPrimary">#0f766e</color>\n'
+              '    <color name="colorPrimaryDark">#0f766e</color>\n'
+              '    <color name="colorAccent">#10b981</color>\n'
+              '</resources>\n',
+              encoding="utf-8"
+          )
+          print("Custom Kemanain icon, permissions, and theme colors applied.")
+          PY
+
+      - name: Build Kemanain.apk
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../Kemanain.apk
+
+      - name: Upload Kemanain.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kemanain-APK
+          path: Kemanain.apk
+          retention-days: 30
