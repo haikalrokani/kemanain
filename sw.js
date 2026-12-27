@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kemanain-v1';
+const CACHE_NAME = 'kemanain-v2';
 const APP_SHELL = [
   './',
   './index.html',
