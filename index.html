@@ -157,7 +157,7 @@
 
         <div class="bg-white/10 rounded-2xl p-3 border border-white/10">
           <div class="flex items-center justify-between text-xs mb-1.5">
-            <span class="text-emerald-100 font-medium">Sisa Budget Bulanan</span>
+            <span id="weeklyBudgetLabel" class="text-emerald-100 font-medium">Sisa Budget Minggu Ini</span>
             <span id="budgetRemainDisplay" class="money-val font-bold">Rp0</span>
           </div>
           <div class="w-full h-2 bg-black/20 rounded-full overflow-hidden">
@@ -248,6 +248,25 @@
 
     <!-- TAB 2: GRAFIK BULANAN -->
     <section id="tab-grafik" class="tab-panel hidden space-y-4">
+      <!-- Monthly Insights & Forecast Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Banding Bulan Lalu</div>
+          <div id="insightMomVal" class="text-base font-extrabold mt-0.5">Belum ada pembanding</div>
+          <div id="insightMomSub" class="text-[11px] text-slate-400 mt-0.5">Bulan lalu: Rp0</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Proyeksi Akhir Bulan</div>
+          <div id="insightForecastVal" class="money-val text-base font-extrabold mt-0.5">Rp0</div>
+          <div id="insightForecastSub" class="text-[11px] text-slate-400 mt-0.5">Rata-rata: Rp0/hari</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Pengeluaran Terbesar</div>
+          <div id="insightTopVal" class="money-val text-base font-extrabold mt-0.5">-</div>
+          <div id="insightTopSub" class="text-[11px] text-slate-400 mt-0.5 truncate">Belum ada transaksi</div>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <!-- Donut Chart Pengeluaran per Kategori -->
         <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm">
@@ -300,15 +319,15 @@
       <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h3 class="text-sm font-bold">Target Budget Bulanan Total</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Digunakan untuk menghitung Sisa Budget & Safe-to-Spend harian</p>
+            <h3 class="text-sm font-bold">Target Budget Mingguan Total</h3>
+            <p id="weeklyEqNote" class="text-[11px] text-slate-500 dark:text-slate-400">Berlaku Senin–Minggu · untuk menghitung Sisa Budget & Safe-to-Spend harian</p>
           </div>
           <div class="flex items-center gap-2">
             <input id="monthlyBudgetInput" type="number" min="0" step="50000" class="w-36 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
             <button id="saveMonthlyBudgetBtn" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">Simpan</button>
           </div>
         </div>
-        <h4 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-4 mb-2.5">Batas per Kategori</h4>
+        <h4 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-4 mb-2.5">Batas Mingguan per Kategori</h4>
         <div id="categoryBudgetsList" class="space-y-3"></div>
       </div>
 
@@ -618,6 +637,23 @@
         return '00:00';
       }
       function getMonthKey(y, m) { return y + '-' + pad2(m + 1); }
+      function formatDateYMD(d) {
+        return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+      }
+      function getActiveWeekRange() {
+        const isCurrentMonth = (viewYear === nowDate.getFullYear() && viewMonth === nowDate.getMonth());
+        const ref = isCurrentMonth
+          ? new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate())
+          : new Date(viewYear, viewMonth + 1, 0);
+        const dayOfWeek = (ref.getDay() + 6) % 7; // Monday=0 .. Sunday=6
+        const start = new Date(ref);
+        start.setDate(ref.getDate() - dayOfWeek);
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        const daysLeft = 7 - dayOfWeek; // remaining days incl. today until Sunday
+        const label = start.getDate() + '–' + end.getDate() + ' ' + MONTH_NAMES[end.getMonth()].slice(0, 3);
+        return { startStr: formatDateYMD(start), endStr: formatDateYMD(end), daysLeft: daysLeft, label: label };
+      }
       function getTodayStr() {
         const d = new Date();
         // Keep new entries inside viewed month if user is inspecting demo month, else today
@@ -918,23 +954,24 @@
         const cfPct = (income + expense) > 0 ? Math.min(100, Math.round((income / (income + expense)) * 100)) : 50;
         document.getElementById('cashflowBar').style.width = cfPct + '%';
 
-        const budget = Number(state.monthlyBudget || 0);
-        const remain = budget - expense;
-        const pct = budget > 0 ? Math.round((expense / budget) * 100) : 0;
+        const week = getActiveWeekRange();
+        const weekExpense = state.transactions
+          .filter((t) => t.type === 'expense' && t.date && t.date >= week.startStr && t.date <= week.endStr)
+          .reduce((s, t) => s + Number(t.amount || 0), 0);
+        const weeklyBudget = Number(state.monthlyBudget || 0);
+        const remain = weeklyBudget - weekExpense;
+        const pct = weeklyBudget > 0 ? Math.round((weekExpense / weeklyBudget) * 100) : 0;
+        document.getElementById('weeklyBudgetLabel').textContent = 'Sisa Budget Minggu Ini (' + week.label + ')';
         document.getElementById('budgetRemainDisplay').textContent = formatRp(remain, remain < 0);
         document.getElementById('budgetPctDisplay').textContent = pct + '%';
-        document.getElementById('budgetLimitDisplay').textContent = formatRp(budget);
+        document.getElementById('budgetLimitDisplay').textContent = formatRp(weeklyBudget) + '/mgg';
         const bBar = document.getElementById('budgetBar');
         bBar.style.width = Math.min(100, pct) + '%';
         bBar.className = 'h-full rounded-full transition-all duration-300 ' + (pct >= 100 ? 'bg-rose-400' : pct >= 80 ? 'bg-amber-300' : 'bg-emerald-300');
 
-        // Safe-to-Spend daily
+        // Safe-to-Spend daily based on remaining weekly budget until Sunday
         const habits = computeHabits();
-        const unpaidPlanned = (state.planned || [])
-          .filter((p) => !(p.paidMonths || []).includes(mKey))
-          .reduce((s, p) => s + Number(p.amount || 0), 0);
-        const daysLeft = Math.max(1, habits.daysInMonth - habits.refDay + 1);
-        const safeDaily = Math.max(0, Math.floor((remain - unpaidPlanned) / daysLeft));
+        const safeDaily = Math.max(0, Math.floor(remain / Math.max(1, week.daysLeft)));
         document.getElementById('safeToSpendDisplay').textContent = formatRp(safeDaily);
 
         document.getElementById('streakCount').textContent = habits.streak;
@@ -1161,6 +1198,54 @@
         const totalExp = sortedCats.reduce((s, x) => s + x[1], 0);
         document.getElementById('donutTotalBadge').textContent = formatRp(totalExp);
 
+        // Monthly Insight 1: Month-over-Month comparison
+        const prevDate = new Date(viewYear, viewMonth - 1, 1);
+        const prevKey = getMonthKey(prevDate.getFullYear(), prevDate.getMonth());
+        const prevExp = state.transactions
+          .filter((t) => t.type === 'expense' && t.date && t.date.startsWith(prevKey))
+          .reduce((s, t) => s + Number(t.amount || 0), 0);
+        const momEl = document.getElementById('insightMomVal');
+        const momSub = document.getElementById('insightMomSub');
+        momSub.textContent = 'Bulan lalu: ' + formatRp(prevExp);
+        if (prevExp === 0 && totalExp === 0) {
+          momEl.textContent = 'Belum ada data';
+          momEl.className = 'text-base font-extrabold mt-0.5 text-slate-500';
+        } else if (prevExp === 0) {
+          momEl.textContent = 'Bulan pertama';
+          momEl.className = 'text-base font-extrabold mt-0.5 text-emerald-600 dark:text-emerald-400';
+        } else {
+          const diffPct = Math.round(((totalExp - prevExp) / prevExp) * 100);
+          momEl.textContent = (diffPct > 0 ? '↑ ' : '↓ ') + Math.abs(diffPct) + '% ' + (diffPct > 0 ? 'lebih boros' : 'lebih hemat');
+          momEl.className = 'text-base font-extrabold mt-0.5 ' + (diffPct > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400');
+        }
+
+        // Monthly Insight 2: Daily average & End-of-Month Forecast
+        const daysInCurMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+        const elapsedDays = (viewYear === nowDate.getFullYear() && viewMonth === nowDate.getMonth())
+          ? Math.max(1, nowDate.getDate())
+          : daysInCurMonth;
+        const dailyAvg = Math.round(totalExp / elapsedDays);
+        const projected = Math.round(dailyAvg * daysInCurMonth);
+        const fcEl = document.getElementById('insightForecastVal');
+        const fcSub = document.getElementById('insightForecastSub');
+        fcEl.textContent = formatRp(projected);
+        const monthEqBudget = Math.round((Number(state.monthlyBudget || 0) * daysInCurMonth) / 7);
+        const overProj = monthEqBudget > 0 && projected > monthEqBudget;
+        fcEl.className = 'money-val text-base font-extrabold mt-0.5 ' + (overProj ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400');
+        fcSub.textContent = 'Rata-rata: ' + formatRp(dailyAvg) + '/hari' + (overProj ? ' · Melebihi budget' : '');
+
+        // Monthly Insight 3: Top Single Expense
+        const topTx = monthExpenses.slice().sort((a, b) => Number(b.amount || 0) - Number(a.amount || 0))[0];
+        const topVal = document.getElementById('insightTopVal');
+        const topSub = document.getElementById('insightTopSub');
+        if (topTx) {
+          topVal.textContent = formatRp(topTx.amount);
+          topSub.textContent = topTx.description + ' · ' + topTx.date;
+        } else {
+          topVal.textContent = '-';
+          topSub.textContent = 'Belum ada pengeluaran';
+        }
+
         if (donutChart) donutChart.destroy();
         const donutCtx = document.getElementById('categoryDonutChart').getContext('2d');
         donutChart = new Chart(donutCtx, {
@@ -1276,7 +1361,7 @@
           const daySum = monthExpenses.filter((t) => t.date === ds).reduce((s, t) => s + Number(t.amount || 0), 0);
           running += daySum;
           cumExp.push(running);
-          budgetLine.push(Number(state.monthlyBudget || 0));
+          budgetLine.push(Math.round((Number(state.monthlyBudget || 0) * daysInMonth) / 7));
         }
 
         if (burnChart) burnChart.destroy();
@@ -1296,7 +1381,7 @@
                 pointRadius: 2
               },
               {
-                label: 'Batas Budget Bulanan',
+                label: 'Batas Setara Bulanan (dari Budget Mingguan)',
                 data: budgetLine,
                 borderColor: '#f59e0b',
                 borderDash: [6, 4],
@@ -1324,11 +1409,17 @@
       // Render Budget & Planned Payments (Tab 3)
       function renderBudgetTab() {
         const mKey = getMonthKey(viewYear, viewMonth);
-        document.getElementById('monthlyBudgetInput').value = Number(state.monthlyBudget || 0);
+        const week = getActiveWeekRange();
+        const daysInCurMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+        const weeklyBudget = Number(state.monthlyBudget || 0);
+        const monthEq = Math.round((weeklyBudget * daysInCurMonth) / 7);
+        document.getElementById('monthlyBudgetInput').value = weeklyBudget;
+        document.getElementById('weeklyEqNote').textContent =
+          'Minggu aktif: ' + week.label + (weeklyBudget > 0 ? ' · Setara ' + daysInCurMonth + ' hari bulan ini: ' + formatRp(monthEq) : ' · Untuk Sisa Budget & Safe-to-Spend harian');
 
         const monthExpByCat = {};
         state.transactions
-          .filter((t) => t.type === 'expense' && t.date && t.date.startsWith(mKey))
+          .filter((t) => t.type === 'expense' && t.date && t.date >= week.startStr && t.date <= week.endStr)
           .forEach((t) => { monthExpByCat[t.category] = (monthExpByCat[t.category] || 0) + Number(t.amount || 0); });
 
         const cats = DEFAULT_CATEGORIES.filter((c) => c.name !== 'Pemasukan' && c.name !== 'Transfer').map((c) => c.name);
@@ -1517,12 +1608,18 @@
         }
       }
 
-      async function syncPullCloud() {
+      let lastPullAt = 0;
+      let isSyncBusy = false;
+
+      async function syncPullCloud(silent) {
         const url = (settings.cloudUrl || '').trim();
         if (!url || !url.startsWith('https://')) {
-          showToast('Masukkan URL Google Apps Script (https://...) terlebih dahulu.', 'warn');
-          return;
+          if (!silent) showToast('Masukkan URL Google Apps Script (https://...) terlebih dahulu.', 'warn');
+          return false;
         }
+        if (isSyncBusy) return false;
+        if (silent && Date.now() - lastPullAt < 15000) return false;
+        isSyncBusy = true;
         updateCloudBadge('syncing');
         try {
           const res = await fetch(url, { method: 'GET', redirect: 'follow' });
@@ -1537,7 +1634,7 @@
               }));
             }
             if (Array.isArray(d.accounts) && d.accounts.length) state.accounts = d.accounts;
-            if (typeof d.monthlyBudget === 'number' && d.monthlyBudget > 0) state.monthlyBudget = d.monthlyBudget;
+            if (typeof d.monthlyBudget === 'number' && d.monthlyBudget >= 0) state.monthlyBudget = d.monthlyBudget;
             if (d.categoryBudgets) state.categoryBudgets = d.categoryBudgets;
             if (Array.isArray(d.planned)) state.planned = d.planned;
             if (Array.isArray(d.savings)) state.savings = d.savings;
@@ -1548,17 +1645,22 @@
               }));
             }
             if (d.dictionary) state.dictionary = Object.assign({}, DEFAULT_DICTIONARY, d.dictionary);
+            lastPullAt = Date.now();
             settings.lastSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
             saveSettings();
             saveState(true);
             renderAll();
-            showToast('Data berhasil dimuat dari Google Sheets!');
+            if (!silent) showToast('Data berhasil dimuat dari Google Sheets!');
+            isSyncBusy = false;
+            return true;
           } else {
             throw new Error((json && json.error) || 'Respons cloud kosong');
           }
         } catch (err) {
           updateCloudBadge();
-          showToast('Gagal mengambil data Cloud. Pastikan URL /exec aktif.', 'error');
+          if (!silent) showToast('Gagal mengambil data Cloud. Pastikan URL /exec aktif.', 'error');
+          isSyncBusy = false;
+          return false;
         }
       }
 
@@ -1712,7 +1814,7 @@
       });
 
       document.getElementById('syncQuickBtn').addEventListener('click', () => {
-        if (settings.cloudUrl) syncPushCloud(false);
+        if (settings.cloudUrl) syncPullCloud(false);
         else {
           switchTab('lainnya');
           showToast('Tempel URL Apps Script Google Sheets di sini.');
@@ -1900,7 +2002,7 @@
         state.monthlyBudget = Math.max(0, Number(document.getElementById('monthlyBudgetInput').value || 0));
         saveState();
         renderAll();
-        showToast('Target budget bulanan disimpan.');
+        showToast('Target budget mingguan disimpan.');
       });
       document.getElementById('categoryBudgetsList').addEventListener('change', (e) => {
         const inp = e.target.closest('.cat-budget-input');
@@ -2273,10 +2375,20 @@
         }));
       }
 
+      // Auto-Pull 2-Arah saat aplikasi dibuka atau kembali ke layar
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && settings.autoSync && settings.cloudUrl) {
+          syncPullCloud(true);
+        }
+      });
+
       // Init
       checkPinLock();
       switchTab('transaksi');
       renderAll();
+      if (settings.autoSync && settings.cloudUrl) {
+        syncPullCloud(true);
+      }
     })();
   </script>
   <script>
